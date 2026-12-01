@@ -167,6 +167,9 @@ make check    # tidy, lint, test, vuln
   documented as a string but accepted as a number too.
 - `Session.LogOnDate` stays a string: the docs type it as a string, and a
   format `Time` cannot parse would fail the whole list.
+- The installed apps list returns the app ID as `id`, although the docs say
+  `appId` (checked against the live service); `InstalledApp.UnmarshalJSON`
+  accepts both, and the `bcadmintest` fake returns `id`.
 - A single app operation (`apps/{appId}/operations/{id}`) is documented as a
   plain object; `AppsService.GetOperation` also accepts the wrapped list form
   and checks the operation ID in both.
