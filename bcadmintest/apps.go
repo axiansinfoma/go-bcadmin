@@ -2,6 +2,7 @@ package bcadmintest
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -21,7 +22,8 @@ import (
 // endpoints, created with [Server.EnableApps]. It keeps a catalog of
 // published global app versions ([Apps.Publish]) and the installed apps of
 // every environment ([Apps.AddInstalled]); environments need not exist in an
-// [Environments] fake.
+// [Environments] fake. Like the service, and unlike its documentation, the
+// installed apps list returns the app ID in id instead of appId.
 //
 // Install, update and uninstall operations started through the API start
 // Running and finish after SetPollsUntilDone requests of the single
@@ -613,7 +615,28 @@ func (a *Apps) findOperation(r *http.Request, id string) *appOperation {
 func (a *Apps) handleList(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	WriteJSON(w, http.StatusOK, map[string]any{"value": a.list(envKey(r.PathValue("family"), r.PathValue("env")))})
+	apps := a.list(envKey(r.PathValue("family"), r.PathValue("env")))
+	out := make([]map[string]any, len(apps))
+	for i, app := range apps {
+		out[i] = liveInstalledApp(app)
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"value": out})
+}
+
+// liveInstalledApp returns app as the service returns it: the app ID is in
+// id, not in the documented appId.
+func liveInstalledApp(app bcadmin.InstalledApp) map[string]any {
+	b, err := json.Marshal(app)
+	if err != nil {
+		panic(err) // InstalledApp has only strings and bools
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		panic(err)
+	}
+	m["id"] = m["appId"]
+	delete(m, "appId")
+	return m
 }
 
 func (a *Apps) handleAvailableUpdates(w http.ResponseWriter, r *http.Request) {

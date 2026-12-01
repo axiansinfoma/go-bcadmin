@@ -840,3 +840,26 @@ func TestAppsFakeInstalledOrder(t *testing.T) {
 		}
 	}
 }
+
+// TestAppsListUsesLiveIDField checks that the fake returns installed apps
+// with id, as the service does, and that the client decodes them.
+func TestAppsListUsesLiveIDField(t *testing.T) {
+	t.Parallel()
+	srv := bcadmintest.NewServer(t)
+	fake := srv.EnableApps()
+	fake.AddInstalled(bcadmin.FamilyBusinessCentral, "sb", bcadmin.InstalledApp{AppID: "00000000-0000-0000-0000-000000000101", Name: "A", State: bcadmin.AppStateInstalled})
+	c := srv.NewClient(t)
+	var raw struct {
+		Value []map[string]any `json:"value"`
+	}
+	if err := c.Do(context.Background(), http.MethodGet, "applications/BusinessCentral/environments/sb/apps", nil, &raw); err != nil {
+		t.Fatal(err)
+	}
+	if len(raw.Value) != 1 || raw.Value[0]["id"] != "00000000-0000-0000-0000-000000000101" || raw.Value[0]["appId"] != nil {
+		t.Errorf("raw list = %v", raw.Value)
+	}
+	apps, err := c.Apps(bcadmin.FamilyBusinessCentral, "sb").List(context.Background())
+	if err != nil || len(apps) != 1 || apps[0].AppID != "00000000-0000-0000-0000-000000000101" {
+		t.Errorf("List() = %+v, %v", apps, err)
+	}
+}

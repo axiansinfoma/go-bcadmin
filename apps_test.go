@@ -3,6 +3,7 @@ package bcadmin_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"mime"
@@ -637,5 +638,26 @@ func TestInstallPTEMissingAppID(t *testing.T) {
 		bcadmin.InstallPTEOptions{FileName: "x.app"})
 	if err == nil || !strings.Contains(err.Error(), "00000000-0000-0000-0000-000000000401") || !strings.Contains(err.Error(), "app's operations") {
 		t.Errorf("error = %v", err)
+	}
+}
+
+// TestInstalledAppID checks that the app ID is read from the documented
+// appId and from id, which the service returns.
+func TestInstalledAppID(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ body, want string }{
+		"appId": {`{"appId":"a","name":"n"}`, "a"},
+		"id":    {`{"id":"b","name":"n","state":"Installed"}`, "b"},
+		"both":  {`{"appId":"a","id":"b"}`, "a"},
+		"none":  {`{"name":"n"}`, ""},
+	} {
+		var app bcadmin.InstalledApp
+		if err := json.Unmarshal([]byte(tc.body), &app); err != nil || app.AppID != tc.want {
+			t.Errorf("%s: AppID = %q, %v; want %q", name, app.AppID, err, tc.want)
+		}
+	}
+	var app bcadmin.InstalledApp
+	if err := json.Unmarshal([]byte(`{"id":1}`), &app); err == nil {
+		t.Error("numeric id: no error")
 	}
 }

@@ -2,6 +2,7 @@ package bcadmin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -60,6 +61,8 @@ func (s AppState) Is(other AppState) bool { return strings.EqualFold(string(s), 
 
 // InstalledApp is an app installed in an environment.
 type InstalledApp struct {
+	// AppID is the ID of the app. The documentation names the field appId;
+	// the service returns it as id. Both are accepted when decoding.
 	AppID                      string   `json:"appId"`
 	Name                       string   `json:"name"`
 	Publisher                  string   `json:"publisher"`
@@ -71,6 +74,24 @@ type InstalledApp struct {
 	LastUninstallAttemptResult string   `json:"lastUninstallAttemptResult,omitempty"`
 	AppType                    AppType  `json:"appType,omitempty"`
 	CanBeUninstalled           bool     `json:"canBeUninstalled"`
+}
+
+// UnmarshalJSON decodes an installed app from either the documented appId
+// field or the id field the service returns.
+func (a *InstalledApp) UnmarshalJSON(data []byte) error {
+	type plain InstalledApp
+	var v struct {
+		plain
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	*a = InstalledApp(v.plain)
+	if a.AppID == "" {
+		a.AppID = v.ID
+	}
+	return nil
 }
 
 // AvailableAppUpdate is a newer version of an installed global app.

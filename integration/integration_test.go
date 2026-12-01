@@ -109,6 +109,12 @@ func TestEnvironment(t *testing.T) {
 		t.Errorf("Apps: %v", err)
 	} else {
 		t.Logf("installed apps: %d", len(apps))
+		for _, a := range apps {
+			if a.AppID == "" || a.State == "" {
+				t.Errorf("installed app without ID or state")
+				break
+			}
+		}
 	}
 	if updates, err := env.Updates().List(ctx); err != nil {
 		t.Errorf("Updates: %v", err)
